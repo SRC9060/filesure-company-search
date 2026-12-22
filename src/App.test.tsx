@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
+import { act } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import App from './App';
 import { alphabeticCompanies, companies } from './data/companies';
 
@@ -66,5 +68,60 @@ describe('Slice 1 — data integrity and browsing', () => {
     expect(alphabeticCompanies.map(company => company.company_number)).toEqual(
       expected.map(company => company.company_number)
     );
+  });
+});
+
+describe('Slice 2 — search interface', () => {
+  let page: HTMLDivElement;
+  let root: Root;
+
+  beforeEach(() => {
+    Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+    page = document.createElement('div');
+    document.body.append(page);
+    root = createRoot(page);
+    act(() => root.render(<App />));
+  });
+
+  afterEach(() => {
+    act(() => root.unmount());
+    page.remove();
+    Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: false });
+  });
+
+  function enterQuery(query: string) {
+    const input = page.querySelector<HTMLInputElement>('#company-search')!;
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, query);
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+  }
+
+  it('T60 has no misleading former-name label for a company without a former name', () => {
+    enterQuery('Aarohan Foods Private Limited');
+    const row = [...page.querySelectorAll('li')].find(row => row.textContent?.includes('U26090DL2003PTC124112'));
+    expect(row?.textContent).toContain('Aarohan Foods Private Limited');
+    expect(row?.textContent).not.toMatch(/formerly|matched former name/i);
+  });
+
+  it('T61 shows distinct CINs and incorporation dates for repeated names', () => {
+    enterQuery('Manthan Logistics Private Limited');
+    const rows = [...page.querySelectorAll('li')].slice(0, 5);
+    expect(rows.map(row => row.querySelector('[data-testid="company-cin"]')?.textContent)).toEqual([
+      'U41667KA1994PTC104110', 'U36240MH2012PTC125756', 'U10578RJ2006PTC147813',
+      'U16488TG1997PTC100685', 'U98736TG2000PTC157129',
+    ]);
+    for (const [index, date] of ['1994-04-25', '2012-01-07', '2006-11-19', '1997-10-23', '2000-12-05'].entries()) {
+      expect(rows[index].textContent).toContain(date);
+    }
+  });
+
+  it('T62 shows the current identity and former-name explanation', () => {
+    enterQuery('Everline Foods Pvt Ltd');
+    const row = [...page.querySelectorAll('li')].find(row => row.textContent?.includes('U91543WB1991PTC100411'));
+    expect(row?.querySelector('h2')?.textContent).toBe('Quillon Agro India Private Limited');
+    expect(row?.textContent).toContain('Matched former name — Everline Foods Pvt Ltd');
+    enterQuery('');
+    expect(page.textContent).toContain('Showing 20 of 600 companies');
   });
 });
