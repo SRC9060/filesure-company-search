@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { searchCompanies } from './search/searchCompanies';
+import { MatchCategory, searchCompanies, searchLimit } from './search/searchCompanies';
 
 const capitalFormat = new Intl.NumberFormat('en-IN', {
   style: 'currency', currency: 'INR', maximumFractionDigits: 0,
@@ -8,7 +8,19 @@ const capitalFormat = new Intl.NumberFormat('en-IN', {
 export default function App() {
   const [query, setQuery] = useState('');
   const results = searchCompanies(query);
-  const visibleCompanies = results.slice(0, 20);
+  const category = results[0]?.match?.category;
+  const suggestions = category === MatchCategory.SuggestedCin || category === MatchCategory.IncompleteCin;
+  const visibleCompanies = suggestions ? results : results.slice(0, 20);
+  let message = '';
+  if (query.length > searchLimit) message = `Shorten your search to ${searchLimit} characters or fewer.`;
+  else if (!results.length && !/[\p{L}\p{N}]/u.test(query)) message = 'Enter a company name or CIN.';
+  else if (!results.length) message = 'No companies found. Check the spelling, try fewer words or verify the CIN.';
+  else if (suggestions) message = 'No exact CIN found. Verify the suggested company number before proceeding.';
+  else if (category === MatchCategory.PartialCin) message = 'Partial CIN matches';
+  else if (category === MatchCategory.ExactCin) message = 'Exact CIN match';
+  else if (category === MatchCategory.ApproximateCurrent || category === MatchCategory.ApproximateFormer) {
+    message = 'Approximate name matches';
+  }
 
   return (
     <>
@@ -24,17 +36,21 @@ export default function App() {
           type="search"
           value={query}
           onChange={event => setQuery(event.target.value)}
-          placeholder="Search by company name or former name"
+          placeholder="Search by company name, former name or CIN"
           className="mt-2 w-full rounded-lg border border-slate-300 bg-white px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-600"
         />
-        <p className="mb-4 mt-6 text-sm font-medium text-slate-700">
-          Showing {visibleCompanies.length} of {results.length} companies
+        <p role="status" className="mb-4 mt-6 text-sm font-medium text-slate-700">
+          {message && <span className="block">{message}</span>}
+          {results.length > 0 && <>Showing {visibleCompanies.length} of {results.length} companies</>}
         </p>
-        <ul aria-label="Companies" className="divide-y divide-slate-200 overflow-hidden rounded-lg border border-slate-200 bg-white">
+        <ul hidden={!results.length} aria-label="Companies" className="divide-y divide-slate-200 overflow-hidden rounded-lg border border-slate-200 bg-white">
           {visibleCompanies.map(({ company, match }) => (
             <li key={company.company_number} className="grid gap-3 p-4 sm:grid-cols-[2fr_1fr_1fr] sm:gap-6 sm:p-5">
               <div className="min-w-0">
                 <h2 className="font-semibold">{company.name}</h2>
+                {suggestions && <p className="text-sm font-medium text-amber-900">
+                  {match?.category === MatchCategory.IncompleteCin ? 'CIN may be incomplete. Did you mean' : 'Did you mean'}
+                </p>}
                 <p data-testid="company-cin" className="mt-1 break-all font-mono text-sm text-slate-600">{company.company_number}</p>
                 {match?.source === 'former' ? (
                   <p className="mt-1 text-sm font-medium text-blue-800">Matched former name — {match.matchedName}</p>

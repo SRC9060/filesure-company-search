@@ -71,7 +71,7 @@ describe('Slice 1 — data integrity and browsing', () => {
   });
 });
 
-describe('Slice 2 — search interface', () => {
+describe('Search interface', () => {
   let page: HTMLDivElement;
   let root: Root;
 
@@ -96,6 +96,34 @@ describe('Slice 2 — search interface', () => {
       input.dispatchEvent(new Event('input', { bubbles: true }));
     });
   }
+
+  it.each([
+    ['T52', '...!!!', 'Enter a company name or CIN'],
+    ['T53', 'M'.repeat(500), '150 characters'],
+    ['T54', 'xyzabc123', 'No companies found'],
+  ])('%s explains invalid or unsuccessful input', (_, query, message) => {
+    enterQuery(query);
+    expect(page.querySelector('input')?.value).toBe(query);
+    expect(page.textContent).toContain(message);
+    expect(page.querySelectorAll('li')).toHaveLength(0);
+  });
+
+  it('distinguishes exact, partial, incomplete and suggested identifiers', () => {
+    enterQuery('U63241UP2023PTC100000');
+    expect(page.textContent).toContain('Exact CIN match');
+    enterQuery('100000');
+    expect(page.textContent).toContain('Partial CIN matches');
+    enterQuery('U63241UP2023PTC10000');
+    expect(page.textContent).toContain('CIN may be incomplete');
+    enterQuery('U63241UP2023PTC1O0000');
+    expect(page.textContent).toContain('No exact CIN found');
+    expect(page.textContent).toContain('Did you mean');
+    expect(page.textContent).toContain('U63241UP2023PTC100000');
+    expect(page.querySelector('input')?.value).toBe('U63241UP2023PTC1O0000');
+    enterQuery('Everline Fods Pvt Ltd');
+    expect(page.textContent).toContain('Approximate name matches');
+    expect(page.textContent).toContain('Matched former name — Everline Foods Pvt Ltd');
+  });
 
   it('T60 has no misleading former-name label for a company without a former name', () => {
     enterQuery('Aarohan Foods Private Limited');
