@@ -28,11 +28,21 @@ describe('Name corrections', () => {
     });
   });
 
-  it('T29 only matches M at the start of a current or former name', () => {
-    const results = searchCompanies('M');
-    expect(results).toHaveLength(33);
+  it.each([
+    ['Manth4n Logistics', 'Manthan Logistics', 7],
+    ['Aar0han Foods', 'Aarohan Foods', 2],
+  ])('treats %s as a name typo', (query, target, count) => {
+    const hits = searchCompanies(query).filter(({ company }) => company.name.startsWith(target));
+    expect(hits).toHaveLength(count);
+    for (const { match } of hits) expect(match?.category).toBe(MatchCategory.ApproximateCurrent);
+  });
+
+  it.each([['M', 33], ['A', 19], ['L', 27]])('T29 only matches %s at the start of a current or former name', (letter, count) => {
+    const results = searchCompanies(letter);
+    expect(results).toHaveLength(count);
+    expect(new Set(results.map(({ company }) => company.company_number)).size).toBe(count);
     for (const { match } of results) {
-      expect(match?.source !== 'cin' && match?.matchedName.startsWith('M')).toBe(true);
+      expect(match?.source !== 'cin' && match?.matchedName.startsWith(letter)).toBe(true);
       expect([MatchCategory.CurrentPrefix, MatchCategory.FormerPrefix]).toContain(match?.category);
     }
   });
@@ -67,6 +77,8 @@ describe('CIN lookup', () => {
     ['Insertion', 'U63241UP2023PPTC100000', MatchCategory.SuggestedCin],
     ['Deletion', 'U63241UP2023PC100000', MatchCategory.SuggestedCin],
     ['Transposition', 'U63241UP2023TPC100000', MatchCategory.SuggestedCin],
+    ['Missing initial letter', cin.slice(1), MatchCategory.SuggestedCin],
+    ['Mistyped first digit', 'UX3241UP2023PTC100000', MatchCategory.SuggestedCin],
   ])('%s classifies %s', (_, input, category) => {
     expect(searchCompanies(input)).toMatchObject([{
       company: { company_number: cin, name: 'Chandika Textiles Private Limited' },

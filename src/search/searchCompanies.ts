@@ -125,7 +125,10 @@ export function searchCompanies(input: string): SearchResult[] {
   const exactQuery = normaliseExact(input);
   if (!exactQuery) return alphabeticCompanies.map(company => ({ company, match: null }));
   const cin = input.replace(/\s/g, '').toUpperCase();
-  if (/\d/.test(cin)) return searchCin(cin);
+  // Supplied CINs contain 15 digits. One edit can remove or replace one of them.
+  const nearCin = cin.length >= 20 && cin.length <= 22 && cin.replace(/\D/g, '').length >= 14;
+  const prefix = /^[A-Z]\d/.test(cin) && alphabeticCompanies.some(company => company.company_number.startsWith(cin));
+  if (/^\d+$/.test(cin) || nearCin || prefix) return searchCin(cin);
 
   const query = normaliseName(input);
   if (!query) return [];
