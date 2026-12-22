@@ -1,19 +1,36 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
+import { companies } from './data/companies';
 import { MatchCategory, searchCompanies, searchLimit } from './search/searchCompanies';
 
 const capitalFormat = new Intl.NumberFormat('en-IN', {
   style: 'currency', currency: 'INR', maximumFractionDigits: 0,
 });
 
+const states = [...new Set(companies.map(company => company.state))].sort();
+const statuses = [...new Set(companies.map(company => company.status))].sort();
+const pageSize = 20;
+
 export default function App() {
   const [query, setQuery] = useState('');
-  const results = searchCompanies(query);
+  const [state, setState] = useState('');
+  const [status, setStatus] = useState('');
+  const [page, setPage] = useState(1);
+  const matches = useMemo(() => searchCompanies(query), [query]);
+  const results = matches.filter(({ company }) =>
+    (!state || company.state === state) && (!status || company.status === status)
+  );
   const category = results[0]?.match?.category;
   const suggestions = category === MatchCategory.SuggestedCin || category === MatchCategory.IncompleteCin;
-  const visibleCompanies = suggestions ? results : results.slice(0, 20);
+  const pageCount = Math.ceil(results.length / pageSize);
+  const visibleCompanies = results.slice((page - 1) * pageSize, page * pageSize);
+  function changeQuery(value: string) {
+    setQuery(value);
+    setPage(1);
+  }
   let message = '';
   if (query.length > searchLimit) message = `Shorten your search to ${searchLimit} characters or fewer.`;
-  else if (!results.length && !/[\p{L}\p{N}]/u.test(query)) message = 'Enter a company name or CIN.';
+  else if (!matches.length && !/[\p{L}\p{N}]/u.test(query)) message = 'Enter a company name or CIN.';
+  else if (!results.length && matches.length) message = 'No companies match your filters. Try clearing the selected state or status.';
   else if (!results.length) message = 'No companies found. Check the spelling, try fewer words or verify the CIN.';
   else if (suggestions) message = 'No exact CIN found. Verify the suggested company number before proceeding.';
   else if (category === MatchCategory.PartialCin) message = 'Partial CIN matches';
@@ -35,13 +52,27 @@ export default function App() {
           id="company-search"
           type="search"
           value={query}
-          onChange={event => setQuery(event.target.value)}
+          onChange={event => changeQuery(event.target.value)}
           placeholder="Search by company name, former name or CIN"
           className="mt-2 w-full rounded-lg border border-slate-300 bg-white px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-600"
         />
+        <div className="mt-3 flex flex-wrap items-center gap-4">
+          {query && <button type="button" onClick={() => changeQuery('')}>Clear search</button>}
+          <label>State <select value={state} onChange={event => { setState(event.target.value); setPage(1); }}>
+            <option value="">All states</option>
+            {states.map(value => <option key={value}>{value}</option>)}
+          </select></label>
+          <label>Status <select value={status} onChange={event => { setStatus(event.target.value); setPage(1); }}>
+            <option value="">All statuses</option>
+            {statuses.map(value => <option key={value}>{value}</option>)}
+          </select></label>
+          {(state || status) && <button type="button" onClick={() => { setState(''); setStatus(''); setPage(1); }}>
+            Clear filters
+          </button>}
+        </div>
         <p role="status" className="mb-4 mt-6 text-sm font-medium text-slate-700">
           {message && <span className="block">{message}</span>}
-          {results.length > 0 && <>Showing {visibleCompanies.length} of {results.length} companies</>}
+          {results.length > 0 && <>Showing {visibleCompanies.length} of {results.length} {results.length === 1 ? 'company' : 'companies'}</>}
         </p>
         <ul hidden={!results.length} aria-label="Companies" className="divide-y divide-slate-200 overflow-hidden rounded-lg border border-slate-200 bg-white">
           {visibleCompanies.map(({ company, match }) => (
@@ -67,6 +98,11 @@ export default function App() {
             </li>
           ))}
         </ul>
+        {pageCount > 1 && <nav aria-label="Pagination" className="mt-4 flex items-center gap-4">
+          <button disabled={page === 1} onClick={() => setPage(page - 1)}>Previous</button>
+          <span>Page {page} of {pageCount}</span>
+          <button disabled={page === pageCount} onClick={() => setPage(page + 1)}>Next</button>
+        </nav>}
       </main>
     </>
   );

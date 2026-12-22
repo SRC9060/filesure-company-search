@@ -111,6 +111,7 @@ describe('Search interface', () => {
   it('distinguishes exact, partial, incomplete and suggested identifiers', () => {
     enterQuery('U63241UP2023PTC100000');
     expect(page.textContent).toContain('Exact CIN match');
+    expect(page.textContent).toContain('Showing 1 of 1 company');
     enterQuery('100000');
     expect(page.textContent).toContain('Partial CIN matches');
     enterQuery('U63241UP2023PTC10000');
@@ -123,6 +124,98 @@ describe('Search interface', () => {
     enterQuery('Everline Fods Pvt Ltd');
     expect(page.textContent).toContain('Approximate name matches');
     expect(page.textContent).toContain('Matched former name — Everline Foods Pvt Ltd');
+  });
+
+  function selectFilter(value: string) {
+    const select = [...page.querySelectorAll('select')].find(control =>
+      [...control.options].some(option => option.value === value)
+    )!;
+    act(() => {
+      select.value = value;
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+  }
+
+  function button(label: string) {
+    return [...page.querySelectorAll('button')].find(control => control.textContent === label)!;
+  }
+
+  function visibleCins() {
+    return [...page.querySelectorAll('[data-testid="company-cin"]')].map(node => node.textContent);
+  }
+
+  it('T07 reaches all 600 companies in alphabetical order across 30 pages', () => {
+    const seen = [];
+    expect(button('Previous').disabled).toBe(true);
+    for (let number = 1; number <= 30; number++) {
+      expect(page.textContent).toContain(`Page ${number} of 30`);
+      seen.push(...visibleCins());
+      if (number < 30) act(() => button('Next').click());
+    }
+    expect(seen).toEqual(alphabeticCompanies.map(company => company.company_number));
+    expect(button('Next').disabled).toBe(true);
+    act(() => button('Previous').click());
+    expect(page.textContent).toContain('Page 29 of 30');
+  });
+
+  it.each([
+    ['T39', 'Active', 339], ['T40', 'Telangana', 45],
+    ['T41', 'Karnataka', 62], ['T42', 'Strike Off', 85],
+  ])('%s filters browsing by %s', (_, value, count) => {
+    selectFilter(value);
+    expect(page.textContent).toContain(`Showing 20 of ${count} companies`);
+    const expected = alphabeticCompanies.filter(company => company.state === value || company.status === value);
+    expect(visibleCins()).toEqual(expected.slice(0, 20).map(company => company.company_number));
+  });
+
+  it.each([
+    ['T43', 'Manthan Logistics Private Limited', 'Telangana', 'Active', 2],
+    ['T44', 'Yashodeep Agro Private Limited', 'Delhi', 'Active', 2],
+    ['T45', 'Yashodeep Agro Private Limited', 'Rajasthan', 'Active', 2],
+    ['T46', 'Indrayani Chemicals Private Limited', 'Rajasthan', '', 3],
+  ])('%s keeps every exact match in the selected filters', (_, name, state, status, count) => {
+    enterQuery(name);
+    selectFilter(state);
+    if (status) selectFilter(status);
+    const expected = alphabeticCompanies.filter(company => company.name === name && company.state === state &&
+      (!status || company.status === status));
+    expect(expected).toHaveLength(count);
+    expect(visibleCins().slice(0, count)).toEqual(expected.map(company => company.company_number));
+  });
+
+  it('T47–T50 distinguishes a filter conflict and preserves inputs during recovery', () => {
+    const cin = 'U63241UP2023PTC100000';
+    enterQuery(cin);
+    selectFilter('Uttar Pradesh');
+    selectFilter('Strike Off');
+    expect(visibleCins()).toEqual([cin]);
+    selectFilter('Karnataka');
+    selectFilter('Active');
+    expect(page.textContent).toContain('No companies match your filters');
+    expect(visibleCins()).toEqual([]);
+    act(() => button('Clear filters').click());
+    expect(page.querySelector('input')?.value).toBe(cin);
+    expect(visibleCins()).toEqual([cin]);
+    selectFilter('Karnataka');
+    selectFilter('Active');
+    enterQuery('xyzabc123');
+    expect(page.textContent).toContain('No companies found');
+    act(() => button('Clear search').click());
+    const expected = alphabeticCompanies.filter(company => company.state === 'Karnataka' && company.status === 'Active');
+    expect(visibleCins()).toEqual(expected.slice(0, 20).map(company => company.company_number));
+  });
+
+  it('T55–T56 resets the page on query, state, and status changes', () => {
+    act(() => button('Next').click());
+    enterQuery('India');
+    expect(page.textContent).toContain('Page 1 of');
+    act(() => button('Next').click());
+    selectFilter('Active');
+    expect(page.textContent).toContain('Page 1 of');
+    act(() => button('Clear search').click());
+    act(() => button('Next').click());
+    selectFilter('Karnataka');
+    expect(page.textContent).toContain('Page 1 of');
   });
 
   it('T60 has no misleading former-name label for a company without a former name', () => {
