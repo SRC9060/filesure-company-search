@@ -4,7 +4,7 @@ A fast, client-side Indian company search application built for chartered accoun
 
 > **Fictional dataset:** All 600 company records in `companies.csv` are fictional. This application does not connect to MCA or any live government registry, and its CIN examples should not be treated as complete real-world validation rules.
 
-**Live URL:** *Pending public deployment.*
+**Live URL:** [https://filesure-company-search-blue.vercel.app/](https://filesure-company-search-blue.vercel.app/)
 
 ---
 
@@ -120,14 +120,32 @@ Measured against `npm run preview` (`http://127.0.0.1:4173/`) in headless Chromi
 
 ---
 
+## Release-readiness audit
+
+Local production-preview audits (headless Chromium, Lighthouse 12.8.2, two runs; synthetic lab data, not live field measurements):
+
+| Category | Desktop R1 / R2 | Mobile R1 / R2 |
+| --- | --- | --- |
+| Performance | 71 / 100 | 88 / 96 |
+| Accessibility | 100 / 100 | 100 / 100 |
+| Best practices | 100 / 100 | 100 / 100 |
+| SEO | 54 / 63 | 54 / 63 |
+
+The lower SEO score is intentional: the fictional demonstration is publicly accessible but uses `noindex, nofollow`. The second run also verified a valid `robots.txt`. Timing varied between runs; these scores are not guarantees of production performance.
+
+The local release audit reported 98 passing tests, a successful production build, zero production dependency vulnerabilities at the time of the audit and zero axe-core violations across ten interface states. Automated accessibility audits are not a WCAG conformance certification.
+
 ## Known limitations & deployment
 
 - No backend, authentication, sorting, export, or live MCA integration (intentional per `Spec.md` §21).
 - No ESLint script is configured; static checking runs via strict `tsc --noEmit` inside `npm run build`.
-- Real-device iOS Safari / Android Chrome virtual-keyboard testing, Firefox/Safari cross-browser testing, and live NVDA/VoiceOver screen-reader audits have not yet been performed.
+- Real-device iOS Safari / Android Chrome virtual-keyboard testing, Firefox/Safari cross-browser testing, true 200% browser zoom, and live NVDA/VoiceOver screen-reader audits have not yet been performed.
 
 **Deployment (Vercel recommended):**
 1. Push the repository to a public GitHub repo.
 2. Import into Vercel using framework preset **Vite** (Build command: `npm run build`, Output directory: `dist`, zero environment variables needed).
-3. `dist/404.html` is automatically served for unknown routes with an HTTP 404 status.
-4. After deployment, verify the live public URL independently across desktop and mobile.
+3. Keep the static 404 page and avoid a catch-all SPA rewrite. The deployed unknown-path check returned HTTP 404 from the branded page.
+4. `vercel.json` configures security headers and immutable caching for fingerprinted assets. The production response confirmed CSP, HSTS, frame protection, content-type protection, referrer and permissions policies; the stylesheet response confirmed immutable caching.
+5. After each deployment, verify the public URL, representative searches, mobile layout, browser console, and unknown-path behaviour.
+
+The production domain is linked to the GitHub repository's `main` branch. No backend service or environment variables are required.
