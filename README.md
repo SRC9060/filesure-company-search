@@ -10,7 +10,7 @@ A fast, client-side Indian company search application built for chartered accoun
 
 ## Capabilities
 
-- **Instant browse & pagination:** Alphabetically sorted browse across all 600 fictional companies, 20 records per page.
+- **Instant browse, optional sorting & pagination:** Alphabetically sorted browse across all 600 fictional companies, 20 records per page, plus optional single-field sorting (`Default order`, `Capital: high to low`, `Capital: low to high`, `Newest incorporated`, `Oldest incorporated`) applied post-filter and pre-pagination with deterministic tie-breaking.
 - **Deterministic name ranking:** Exact current → normalised current → exact former → normalised former → prefix → multi-word → typo-tolerant fallback.
 - **Legal abbreviation & punctuation handling:** Expands `Pvt`/`Pvt.`/`Ltd`/`Ltd.` on word boundaries and normalises parentheses while preserving original display names.
 - **Typo tolerance:** Bounded word-level Damerau-Levenshtein distance (`0` edits for 1–3 chars, `1` for 4–7 chars, `2` for 8+ chars) with adjacent transpositions; avoids generic legal suffixes.
@@ -18,7 +18,7 @@ A fast, client-side Indian company search application built for chartered accoun
 - **Same-name disambiguation:** Counts distinct CINs sharing exact original registered names (`ExactCurrent` / `NormalisedCurrent`) across the complete filtered result set before pagination and highlights CINs and incorporation dates equally.
 - **Former-name explanations:** Always displays the current registered name first, explaining `Matched former name — …` or quieter `Formerly …`.
 - **Filters & recovery:** Searchable `State` combobox (natural edit/backspace/Ctrl+A+Delete behaviour), semantic `Status` listbox, AND intersection, independent resets, exact-CIN filter conflict detection, punctuation-only guidance, and a preserved 150-character query limit.
-- **Accessibility & utilities:** `/` shortcut outside editable controls, `CIN` format `(i)` popover, exact 21-character Copy CIN with honest clipboard failure handling, Indian rupee grouping (`₹4,29,00,000`), UTC `3-letter` dates (`5 Sep 2015`), sticky opaque desktop table header, and a static `public/404.html`.
+- **Accessibility & utilities:** `/` shortcut outside editable controls, `CIN` format `(i)` popover (fine-pointer desktop hover with open/close delay, click-to-pin, mobile tap, keyboard focus & `Escape`), exact 21-character Copy CIN with honest clipboard failure handling, Indian rupee grouping (`₹4,29,00,000`) in Inter `tabular-nums`, UTC `3-letter` dates (`5 Sep 2015`), text-only semantic status labels, sticky opaque desktop table header, minimal non-sticky footer with fictional-dataset disclosure, and a static `public/404.html`.
 
 ---
 
@@ -38,7 +38,7 @@ A fast, client-side Indian company search application built for chartered accoun
 ```bash
 npm install
 npm run dev      # Validates companies.csv -> src/data/companies.json, starts Vite dev server
-npm test         # Runs data preparation + Vitest suite (98 tests)
+npm test         # Runs data preparation + Vitest suite (104 tests)
 npm run build    # Runs data preparation, tsc --noEmit, and Vite production build into dist/
 npm run preview  # Serves the built dist/ bundle locally
 ```
@@ -66,11 +66,12 @@ src/
   components/
     StateCombobox.tsx            # Dependency-free searchable State combobox
     StatusDropdown.tsx           # Accessible semantic Status listbox
-    CinInfoPopover.tsx           # Viewport-clamped CIN format explainer
-  App.tsx                        # Search state, filters, pagination, live announcements
+    SortDropdown.tsx             # Single-field post-filter Sort listbox & helper
+    CinInfoPopover.tsx           # Viewport-clamped CIN format explainer (hover/click/tap/keyboard)
+  App.tsx                        # Search state, filters, sorting, pagination, footer, live announcements
   Results.tsx                    # Semantic desktop table / responsive cards, Copy CIN, diff mark
   index.css                      # Approved Editorial + Swiss hybrid design system
-  App.test.tsx                   # Data integrity & UI/interaction tests (47 tests)
+  App.test.tsx                   # Data integrity & UI/interaction tests (53 tests)
 Spec.md                          # Functional & technical specification
 Design.md                        # Approved v2.0 design baseline
 ```
@@ -115,12 +116,12 @@ Measured against `npm run preview` (`http://127.0.0.1:4173/`) in headless Chromi
 - Semantic `<table>` (`scope="col"`) with sticky opaque header on desktop (`≥960px`); single-DOM stacked cards on tablet (`640–959px`) and phone (`<640px`).
 - Verified zero horizontal overflow at `320×640`, `375×812`, `430×932`, `768×1024`, `1024×768`, `1440×900`, and `720×450` (200% zoom viewport approximation).
 - Mobile touch targets verified `≥44px` tall on `375×812`.
-- Status always combines full exact text + square colour indicator (`Active`, `Amalgamated`, `Strike Off`, `Under Liquidation`); colour is never the sole indicator.
+- **Status:** Always displays full exact status text in semantic colour (`Active`, `Amalgamated`, `Strike Off`, `Under Liquidation`); text-only (no coloured square markers) as of Slice 7, while preserving colour-contrast and semantic tinting on the closed filter trigger.
 - High-contrast `#161D26` focus rings distinct from burgundy/rose/amber states; `prefers-reduced-motion` honoured; polite live regions for counts and same-name guidance.
 
 ---
 
-## Release-readiness audit
+## Release-readiness audit (historical, pre-Slice 7)
 
 Local production-preview audits (headless Chromium, Lighthouse 12.8.2, two runs; synthetic lab data, not live field measurements):
 
@@ -133,9 +134,9 @@ Local production-preview audits (headless Chromium, Lighthouse 12.8.2, two runs;
 
 The lower SEO score is intentional: the fictional demonstration is publicly accessible but uses `noindex, nofollow`. The second run also verified a valid `robots.txt`. Timing varied between runs; these scores are not guarantees of production performance.
 
-The local release audit reported 98 passing tests, a successful production build, zero production dependency vulnerabilities at the time of the audit and zero axe-core violations across ten interface states. Automated accessibility audits are not a WCAG conformance certification.
+The pre-Slice-7 local release audit reported 98 passing tests, a successful production build, zero production dependency vulnerabilities at the time of the audit and zero axe-core violations across ten interface states. Automated accessibility audits are not a WCAG conformance certification.
 
-### Live production audit — 23 December 2026
+### Live production audit — 23 December 2026 (historical, pre-Slice 7)
 
 Google PageSpeed Insights (Lighthouse 13.9.0) measured the deployed public URL on desktop and emulated mobile (Slow 4G). Single-run synthetic laboratory results:
 
@@ -154,11 +155,16 @@ SEO indexing is deliberately disabled because this is a fictional dataset demons
 
 Live Chromium smoke tests confirmed the 600-company browse, combined State/Status filtering, duplicate-name guidance, former-name explanations, suggested versus exact CIN matching, no-results recovery and clearing the State selection with keyboard deletion. The public site loaded without sign-in, and the branded unknown-path response returned HTTP 404.
 
+### Slice 7 local verification — 23 December 2026
+
+`104 / 104` tests passing, clean `tsc --noEmit && vite build` (`388.32 kB` JS / `100.30 kB` gzip; `29.29 kB` CSS / `6.68 kB` gzip), zero horizontal overflow at `320×640`, `375×812`, `430×932`, `768×1024`, `1024×768`, `1280×800`, `1440×900`, and `1920×1080`, zero `axe-core` violations on browse and Sort-open states, zero external font requests, and verified desktop CIN hover/transfer/`Escape`/re-hover + mobile tap interactions.
+
 ## Known limitations
 
-- No backend, authentication, sorting, export, or live MCA integration (intentional per `Spec.md` §21).
+- No backend, authentication, multi-column sorting, export, or live MCA integration (intentional per `Spec.md` §21; optional single-field sorting was added in Slice 7).
 - No ESLint script is configured; static type checking runs via strict `tsc --noEmit` inside `npm run build`.
 - Not yet tested: real-device iOS Safari, Firefox/Safari cross-browser checks, and live NVDA/VoiceOver screen-reader audits. *(Remove Android Chrome and 200% browser zoom from this line once you test them.)*
+- Slice 7 changes have not yet been committed, pushed, or redeployed to Vercel; live PageSpeed numbers above remain historical pre-Slice-7 measurements.
 
 ## Deployment (Vercel)
 

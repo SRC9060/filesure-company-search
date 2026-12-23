@@ -88,8 +88,14 @@ body {
   color: var(--ink);
 }
 
+#root {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
 .wrap {
-  width: min(1184px, 100% - 64px);
+  width: min(1280px, 100% - 64px);
   margin: 0 auto;
 }
 
@@ -133,16 +139,8 @@ header {
   color: var(--ink);
 }
 
-.dataset {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--secondary);
-  font-size: 0.8125rem;
-  white-space: nowrap;
-}
-
 main {
+  flex: 1 0 auto;
   padding-bottom: 36px;
 }
 
@@ -328,7 +326,8 @@ h1 {
 }
 
 .combobox-listbox,
-.status-listbox {
+.status-listbox,
+.sort-listbox {
   position: absolute;
   top: calc(100% + 6px);
   left: 0;
@@ -346,7 +345,8 @@ h1 {
 }
 
 .combobox-option,
-.status-option {
+.status-option,
+.sort-option {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -360,12 +360,14 @@ h1 {
 }
 
 .combobox-option.is-active,
-.status-option.is-active {
+.status-option.is-active,
+.sort-option.is-active {
   background: var(--band);
 }
 
 .combobox-option.is-selected,
-.status-option.is-selected {
+.status-option.is-selected,
+.sort-option.is-selected {
   font-weight: 600;
 }
 
@@ -407,7 +409,6 @@ h1 {
 .status-trigger-value {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
   min-width: 0;
 }
 
@@ -417,18 +418,9 @@ h1 {
   white-space: nowrap;
 }
 
-.status-control-sq,
-.status-option-sq {
-  width: 7px;
-  height: 7px;
-  flex: none;
-  background: currentColor;
-}
-
 .status-option-label {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
   min-width: 0;
 }
 
@@ -454,7 +446,7 @@ h1 {
   color: var(--st-liq-fg);
 }
 
-/* Semantic square indicator + readable text inside opened Status listbox (neutral white surface) */
+/* Semantic text colours inside opened Status listbox (neutral white surface) */
 .status-option[data-status='Active'] {
   color: var(--st-active-fg);
 }
@@ -537,6 +529,13 @@ button:focus-visible,
   flex-wrap: wrap;
 }
 
+.summary-count-row {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+}
+
 .summary-count {
   font-size: 0.875rem;
   color: var(--secondary);
@@ -546,6 +545,75 @@ button:focus-visible,
 .summary-count strong {
   color: var(--ink);
   font-weight: 600;
+}
+
+.summary-dataset {
+  font-size: 0.8125rem;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+/* Single-field Sort Dropdown */
+.sort-control {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.sort-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 0.84375rem;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.sort-trigger.is-selected {
+  background: #e9e5dc;
+  border-color: #3f434a;
+  font-weight: 600;
+}
+
+.sort-trigger:focus-visible,
+.sort-trigger:focus {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.sort-icon {
+  color: var(--secondary);
+  flex: none;
+}
+
+.sort-trigger.is-selected .sort-icon {
+  color: var(--ink);
+}
+
+.sort-listbox {
+  left: auto;
+  right: 0;
+  min-width: 216px;
+  max-width: calc(100vw - 24px);
+}
+
+.sort-listbox.align-left {
+  left: 0;
+  right: auto;
+}
+
+.sort-option.is-default {
+  border-bottom: 1px solid var(--rule-soft);
+  border-radius: 5px 5px 0 0;
+  margin-bottom: 2px;
 }
 
 .hint {
@@ -883,32 +951,24 @@ code {
   white-space: nowrap;
 }
 
-/* Paid-up capital keeps JetBrains Mono + right alignment */
+/* Paid-up capital uses Inter + tabular numerals + right alignment */
 .cell-capital {
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   font-variant-numeric: tabular-nums;
-  font-size: 0.84375rem;
+  font-size: 0.875rem;
   font-weight: 500;
   color: var(--ink);
   white-space: nowrap;
 }
 
-/* Square dot + semantic coloured text (no puffy pills) */
+/* Text-only semantic coloured status labels (no squares, no puffy pills) */
 .status-indicator {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
   font-size: 0.8125rem;
   font-weight: 600;
   line-height: 1.35;
   white-space: nowrap;
-}
-
-.status-sq {
-  width: 7px;
-  height: 7px;
-  background: currentColor;
-  flex: none;
 }
 
 .status-indicator[data-status='Active'] {
@@ -1119,11 +1179,60 @@ nav button:disabled {
   display: none;
 }
 
+/* Minimal professional footer */
+.site-footer {
+  background: var(--band);
+  border-top: 1px solid var(--rule);
+  margin-top: auto;
+}
+
+.footer-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 24px;
+  padding-block: 18px;
+}
+
+.footer-brand {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.footer-word {
+  font-family: var(--font-serif);
+  font-size: 0.9375rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+}
+
+.footer-sep {
+  color: var(--muted);
+}
+
+.footer-product {
+  font-size: 0.8125rem;
+  color: var(--secondary);
+  font-weight: 500;
+}
+
+.footer-note {
+  margin: 0;
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  color: var(--secondary);
+}
+
 /* Hover interactions gated to hover-capable pointers */
 @media (hover: hover) {
   .search-box input:hover:not(:focus),
   .combobox-input:hover:not(:focus),
-  .status-control[data-status='all'] .status-trigger:hover:not(:focus) {
+  .status-control[data-status='all'] .status-trigger:hover:not(:focus),
+  .sort-trigger:not(.is-selected):hover:not(:focus) {
     border-color: #4f4c45;
   }
   .clear-input:hover,
@@ -1147,7 +1256,8 @@ nav button:disabled {
     background: var(--accent-tint);
   }
   .combobox-option:hover,
-  .status-option:hover {
+  .status-option:hover,
+  .sort-option:hover {
     background: var(--band);
   }
   @media (min-width: 960px) {
@@ -1162,6 +1272,7 @@ nav button:disabled {
   button,
   input,
   .status-trigger,
+  .sort-trigger,
   .copy-btn,
   .cin-info-trigger,
   td {
@@ -1181,6 +1292,7 @@ nav button:disabled {
 
   .combobox-listbox,
   .status-listbox,
+  .sort-listbox,
   .cin-popover {
     animation: popover-settle 140ms ease-out;
   }
@@ -1190,6 +1302,7 @@ nav button:disabled {
   button,
   input,
   .status-trigger,
+  .sort-trigger,
   .copy-btn,
   .cin-info-trigger,
   td {
@@ -1197,6 +1310,7 @@ nav button:disabled {
   }
   .combobox-listbox,
   .status-listbox,
+  .sort-listbox,
   .cin-popover {
     animation: none !important;
   }
@@ -1266,7 +1380,8 @@ nav button:disabled {
     height: 48px;
   }
   .combobox-option,
-  .status-option {
+  .status-option,
+  .sort-option {
     min-height: 44px;
   }
   .table-surface {
@@ -1339,6 +1454,10 @@ nav button:disabled {
   .summary {
     font-size: 0.8125rem;
     min-height: 44px;
+  }
+  .sort-trigger {
+    min-height: 44px;
+    height: 44px;
   }
   .cin-info-trigger-inline {
     min-height: 44px;
@@ -1447,14 +1566,17 @@ nav button:disabled {
     min-height: 40px;
   }
   .summary-live {
-    flex: 1 1 auto;
+    flex: 1 1 100%;
     min-width: 0;
   }
   .summary-actions {
-    flex: 0 0 auto;
-    gap: 10px;
+    flex: 1 1 100%;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px 10px;
   }
-  .summary:has(.clear-filters-btn):not(:has(.warning)) .summary-actions {
+  .summary:has(.clear-filters-btn):not(:has(.warning)) .summary-actions .clear-filters-btn {
     margin-left: auto;
   }
   .summary:has(.empty) {
@@ -1508,7 +1630,6 @@ nav button:disabled {
   .wrap {
     width: calc(100% - 24px);
   }
-  .dataset svg,
   nav svg {
     display: none;
   }
@@ -1521,6 +1642,13 @@ nav button:disabled {
   }
   .status-indicator {
     font-size: 0.78125rem;
-    gap: 5px;
+  }
+  .sort-trigger {
+    max-width: 100%;
+    font-size: 0.8125rem;
+    padding: 0 9px;
+  }
+  .footer-inner {
+    padding-block: 14px;
   }
 }

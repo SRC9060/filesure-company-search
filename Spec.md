@@ -724,14 +724,27 @@ Clearing filters must preserve the search query.
 
 Do not replace an exact result excluded by filters with unrelated fuzzy matches.
 
-### 11.5 Pagination
+### 11.5 Pagination & optional single-field sorting
 
 - Display 20 records per page initially.
-- Sort unsearched results alphabetically by registered name with deterministic tie-breaking.
+- Default order sorts unsearched results alphabetically by registered name with deterministic tie-breaking, and searched results by deterministic relevance ranking.
+- Optional single-field sorting runs **after** matching, filtering, and any applicable result limit, and **before** pagination:
+  `Dataset → Search & ranking → Filters → Applicable result limit → Optional sorting → Pagination → Render`.
+- Supported modes:
+  - `Default order` (restores original browse or relevance order exactly)
+  - `Capital: high to low` (numeric `paid_up_capital_inr` descending)
+  - `Capital: low to high` (numeric `paid_up_capital_inr` ascending)
+  - `Newest incorporated` (ISO `incorporated` date descending)
+  - `Oldest incorporated` (ISO `incorporated` date ascending)
+- Use stable, non-mutating sorting with deterministic tie-breaking that preserves original ranked order for equal values.
+- Changing the sorting mode resets pagination to page 1.
+- Preserve the selected sorting mode across query changes, filter changes, and `Clear filters`.
+- Do not allow sorting to alter match categories, inclusion/exclusion, duplicate-name group counts, former-name explanations, or CIN safety notices.
+- Hide/disable the Sort control for empty results, single-record results, and special CIN suggestion/incomplete states while preserving the selected sorting preference for subsequent queries.
 - Display the total number of matching companies.
 - Provide previous and next navigation.
 - Communicate the current page or visible result range.
-- Reset to the first page after changing the query or filters.
+- Reset to the first page after changing the query, filters, or sorting mode.
 - Avoid empty or invalid pages after result counts change.
 
 All result counts must represent distinct company records.
@@ -1461,6 +1474,7 @@ Consider these only after mandatory requirements and acceptance criteria are sat
 - Matched-text highlighting.
 - Shareable search and filter URLs.
 - Keyboard shortcut to focus search.
+- Single-field optional sorting over filtered results (approved and added in Slice 7; see §11.5).
 - Additional search assistance based on observed usability issues.
 
 Optional features must not reduce search correctness, accessibility or maintainability.

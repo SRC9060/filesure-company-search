@@ -6,10 +6,10 @@ import Results from './Results';
 import StateCombobox from './components/StateCombobox';
 import StatusDropdown from './components/StatusDropdown';
 import CinInfoPopover from './components/CinInfoPopover';
+import SortDropdown, { type SortMode, sortResults } from './components/SortDropdown';
 import {
   ChevronLeft,
   ChevronRight,
-  Database,
   FileCheck2,
   Info,
   ListFilter,
@@ -62,19 +62,25 @@ export default function App() {
   const [query, setQuery] = useState('');
   const [state, setState] = useState('');
   const [status, setStatus] = useState('');
+  const [sortMode, setSortMode] = useState<SortMode>('default');
   const [page, setPage] = useState(1);
 
   const matches = useMemo(() => searchCompanies(query), [query]);
-  const results = useMemo(
+  const filteredResults = useMemo(
     () =>
       matches.filter(
         ({ company }) => (!state || company.state === state) && (!status || company.status === status),
       ),
     [matches, state, status],
   );
-  const { cins, guidance } = sharedIdentities(results);
-  const category = results[0]?.match?.category;
+  const { cins, guidance } = useMemo(() => sharedIdentities(filteredResults), [filteredResults]);
+  const category = filteredResults[0]?.match?.category;
   const suggestions = category === MatchCategory.SuggestedCin || category === MatchCategory.IncompleteCin;
+  const canSort = filteredResults.length > 1 && !suggestions;
+  const results = useMemo(
+    () => (canSort ? sortResults(filteredResults, sortMode) : filteredResults),
+    [canSort, filteredResults, sortMode],
+  );
   const pageCount = Math.ceil(results.length / pageSize);
   const visibleCompanies = results.slice((page - 1) * pageSize, page * pageSize);
 
@@ -200,10 +206,6 @@ export default function App() {
             </span>
             <span className="brand-word">FileSure</span>
           </div>
-          <span className="dataset">
-            <Database size={15} strokeWidth={1.75} aria-hidden="true" />
-            <span>Fictional dataset</span>
-          </span>
         </div>
       </header>
 
@@ -300,12 +302,25 @@ export default function App() {
                     {renderResultCount()}
                     {title && <span className="hint">{title}</span>}
                   </p>
+                  <span className="summary-dataset">
+                    <span aria-hidden="true">· </span>Fictional dataset
+                  </span>
                 </div>
               )}
             </div>
 
-            {(compact && results.length > 0) || !matches.length || hasFilters ? (
+            {(compact && results.length > 0) || canSort || !matches.length || hasFilters ? (
               <div className="summary-actions">
+                {canSort && (
+                  <SortDropdown
+                    id="sort-results"
+                    value={sortMode}
+                    onChange={next => {
+                      setSortMode(next);
+                      setPage(1);
+                    }}
+                  />
+                )}
                 {compact && results.length > 0 && <CinInfoPopover variant="inline" hasResults={results.length > 0} />}
                 {!matches.length && (
                   <button type="button" className="recover" onClick={clearSearch}>
@@ -354,6 +369,19 @@ export default function App() {
           )}
         </div>
       </main>
+
+      <footer className="site-footer">
+        <div className="wrap footer-inner">
+          <div className="footer-brand">
+            <span className="footer-word">FileSure</span>
+            <span className="footer-sep" aria-hidden="true">·</span>
+            <span className="footer-product">Company Search</span>
+          </div>
+          <p className="footer-note">
+            Uses 600 fictional company records. Not connected to any official company registry.
+          </p>
+        </div>
+      </footer>
       <Analytics />
     </>
   );

@@ -1,9 +1,9 @@
 # FileSure Company Search — Design Specification
 
-**Version 2.0 · Slice 5 final design baseline · 23 December 2026**
+**Version 2.1 · Slice 7 final refinements · 23 December 2026**
 
-**Design status:** Visually approved and frozen for Slice 6.  
-**Companion:** [Spec.md](./Spec.md) v1.0, especially §§9–16, 18 and 24.
+**Design status:** Slice 7 updates implemented and locally verified; awaiting final user review before commit/redeploy.  
+**Companion:** [Spec.md](./Spec.md) v1.1, especially §§9–16, 18 and 24.
 
 The functional specification governs search, ranking, filtering, identity, accessibility and acceptance criteria. This document records the approved presentation and interaction design, superseding the earlier visual starting direction in Spec.md §12.2 and the earlier pale-blue design specification. It does not redefine search behaviour, data, ranking or pagination.
 
@@ -46,21 +46,21 @@ Use existing React, TypeScript, Tailwind CSS, Lucide React and the installed fon
 
 The four status colours remain semantic and distinct from the brand accent.
 
-| Status | Semantic text / square | Selected filter treatment |
+| Status | Semantic text | Selected filter treatment |
 |---|---|---|
 | Active | `#065F46` | Restrained green tint and border |
 | Amalgamated | `#1E40AF` | Restrained blue tint and border |
 | Strike Off | `#9F1239` | Restrained red tint and border |
 | Under Liquidation | `#854D0E` | Restrained amber/brown tint and border |
 
-Results and dropdown options use the **full status text plus a small square colour indicator**, not a large pill. The closed Status control may use a light semantic tint. Keep neutral dropdown surfaces and a clear selection mark. Colour is never the only signal. The neutral reset option is not a company status.
+Results and dropdown options use the **full status text in semantic colour** (no coloured square indicators and no large pills). The closed Status control retains its light semantic tint and border. Keep neutral dropdown surfaces and a clear selection checkmark. Colour is never the only signal because the exact status text is always present. The neutral reset option is not a company status.
 
 ### 2.2 Typography
 
 - Georgia/Cambria serif stack: FileSure wordmark and main page heading only. Keep an editorial, medium-weight title (approximately 30–32 px desktop and 24 px phone).
-- Inter Variable: company names, dates, controls, labels, descriptions, counts and status text.
-- JetBrains Mono: CINs, paid-up capital and CIN-format example values.
-- Use tabular numerals for dates and amounts where appropriate.
+- Inter Variable: company names, dates, paid-up capital, controls, labels, descriptions, counts and status text.
+- JetBrains Mono: CINs and CIN-format example values.
+- Use tabular numerals (`tabular-nums`) for dates and paid-up capital amounts so digits align cleanly without dotted/slashed zeros.
 - Search text approximately 16 px; company names 15–16 px semibold; supporting values 13–14 px; small labels and status text approximately 12–13 px. These are targets, not fixed constraints on content or zoom.
 - Current name is primary; CIN is readable and subordinate; matched historical identity is explicit; incidental history is quieter.
 - Retain normal character spacing for identifiers and data. Do not truncate, transform or stylise the supplied name/CIN text into something inaccurate.
@@ -75,8 +75,8 @@ Use short colour/opacity transitions and subtle row/card hover feedback. Avoid l
 
 ### 3.1 Header and search workspace
 
-1. Use a compact brand header aligned to the content, with the existing burgundy FileSure icon and serif wordmark at left. Keep the exact disclosure **Fictional dataset** at right. The decorative database icon may disappear at narrow widths, but the disclosure never does.
-2. Keep one main heading, **Company search**, above the search and filters. Header and canvas share the same warm background; the search workspace has a subtle warm band. Use a common desktop content maximum of approximately 1184 px and consistent responsive gutters (approximately 32 px laptop, 24 px tablet, 12–16 px phone).
+1. Use a compact brand header aligned to the content, with the existing burgundy FileSure icon and serif wordmark at left. The **Fictional dataset** badge is removed from the header and presented instead in a minimal non-sticky footer (plus a quiet inline `· Fictional dataset` disclosure in the results-count row so users who do not scroll still see it).
+2. Keep one main heading, **Company search**, above the search and filters. Header and canvas share the same warm background; the search workspace has a subtle warm band. Use a common desktop content maximum of approximately `1280 px` and consistent responsive gutters (approximately 32 px laptop, 24 px tablet, 12–16 px phone). Do not stretch edge-to-edge on ultrawide displays.
 3. At desktop widths place the main search field and two equal-width, visibly labelled State and Status controls in a single aligned row. Search is the widest control; approximately 52 px height. Keep its burgundy search icon and desktop `/` shortcut keycap when space permits.
 4. At tablet and phone widths use a full-width search field above the filters. Two filters can sit side by side when they fit (e.g. 375 px); stack at narrow widths (e.g. 320 px). Preserve readable selected values, including Under Liquidation. Do not depend on hover.
 5. Search placeholder: **Search by company name, former name or CIN** at wider widths; **Name, former name or CIN** at narrow widths. Use a real single-line input placeholder and durable accessible name. A long query scrolls within the input normally; reserve room for the clear action.
@@ -90,10 +90,20 @@ Keep results metadata between the search workspace and the results.
 - Narrow mobile paginated example: **1–20 of 600 companies**.
 - Single-page results: **1 company**, **2 companies**, **4 companies**, etc., unless a specific CIN uncertainty state requires different wording.
 - Derive counts from distinct, filtered company identities and the actual visible range. Never count a suggested CIN as an exact match.
-- Show **Clear filters** whenever either filter is active. It clears only the filters and preserves the query. The search clear action preserves selected filters.
+- Show **Clear filters** whenever either filter is active. It clears only the filters and preserves the query and sorting preference. The search clear action preserves selected filters.
+- Provide a compact single-field **Sort** dropdown (`Default order`, `Capital: high to low`, `Capital: low to high`, `Newest incorporated`, `Oldest incorporated`) inside the results toolbar. Use the neutral stone tint when non-default, full keyboard/ARIA/`Escape` support, and `44 px` mobile touch targets. Hide Sort for empty results, single-record results, and special CIN suggestion/incomplete states while preserving the chosen preference when leaving those states.
+- Provide a quiet inline `· Fictional dataset` disclosure beside the result count so users see it above the fold without adding a banner.
 - Provide the CIN-format action beside the company/CIN table header on desktop and as a quiet labelled secondary action in the card toolbar.
-- At 320–375 px, fit count and CIN format together when they fit naturally; wrap gracefully with Clear filters or longer text. Avoid fixed two-row breakpoints, clipped text, or reduced hit targets.
+- At 320–375 px, allow the concise count and disclosure on row 1, with Sort, CIN format, and Clear filters wrapping naturally on row 2 without clipping or shrinking touch targets.
 - Do not duplicate recovery actions within the same view.
+
+### 3.2.1 Minimal footer
+
+Use a restrained, non-fixed, non-sticky footer (`#EFECE5` background, thin `#D8D5CD` top border) aligned to the shared `1280 px` container:
+
+- Left: FileSure wordmark and `Company Search`.
+- Right: concise disclosure — `Uses 600 fictional company records. Not connected to any official company registry.`
+- Flex-column page shell keeps the footer at the bottom of short/no-results pages and naturally after pagination on long pages. No social links, contact details, legal policies or invented copyright claims.
 
 ### 3.3 Desktop results — 960 px and above
 
@@ -152,8 +162,8 @@ Use accessible combobox/listbox semantics, correct expanded/selected state, stab
 Use the approved lightweight single-select listbox, with no search field or additional library.
 
 - Closed, inactive value: **All statuses**.
-- Closed selected value: full status label, semantic square and restrained semantic tint/border.
-- Open menu: neutral **All statuses** reset first, then Active, Amalgamated, Strike Off and Under Liquidation with their existing semantic square/text treatment. Distinguish the selected option with a check or accessible equivalent.
+- Closed selected value: full status label with restrained semantic tint/border (no square indicator).
+- Open menu: neutral **All statuses** reset first, then Active, Amalgamated, Strike Off and Under Liquidation in semantic colour (text-only, no square indicators). Distinguish the selected option with a check or accessible equivalent.
 - Clear/reset Status independently of State and the company query.
 - Support Arrow keys, Home/End, Enter/Space, Escape, Tab, outside dismissal, visible focus, selection semantics and appropriate focus return.
 - Preserve actual status labels exactly. Do not infer legal conclusions from the colour treatment.
@@ -231,7 +241,7 @@ Use a balanced three-column grid at wider popover sizes and a two-column grid be
 
 > Example from the fictional dataset. This structure should not be treated as a complete validation rule for real-world company identifiers.
 
-Open from a labelled information action; don't require hover. Permit close, Escape and appropriate focus restoration. Clamp position and size against the actual client viewport (including scrollbar space); allow positioning above the anchor or internal vertical scrolling when necessary. At 320 px the panel and its complete content must remain accessible, with horizontal gutters. Layer it above the sticky header and nearby controls as needed. This is educational presentation, not an identifier validation rule or external lookup.
+Open from a labelled information action (`Enter`, `Space`, click or tap). On fine-pointer hover-capable desktop devices (`(hover: hover) and (pointer: fine)`), allow hover activation after a short `170 ms` opening delay, let the pointer move from the trigger into the popover without dismissing it, and close after a `150 ms` leave delay. Also open on keyboard `:focus-visible` focus (suppressed when returning focus from `Escape`). Clicking a hover- or focus-opened popover promotes it to pinned rather than closing it. Pressing `Escape` dismisses cleanly, restores focus to the trigger, and suppresses immediate hover reopen only while the pointer remains stationary on the trigger. Clean up hover timers on unmount and respect `prefers-reduced-motion`. Clamp position and size against the actual client viewport (including scrollbar space); allow positioning above the anchor or internal vertical scrolling when necessary. At 320 px the panel and its complete content must remain accessible, with horizontal gutters. Layer it above the sticky header and nearby controls as needed. This is educational presentation, not an identifier validation rule or external lookup.
 
 ### 6.4 Empty, conflict and input-limit states
 

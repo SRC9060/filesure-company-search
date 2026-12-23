@@ -12,9 +12,8 @@ export interface StatusDropdownProps {
 
 /**
  * Lightweight, dependency-free accessible single-select dropdown for the 4
- * company statuses. Native <option> menus cannot render square semantic markers
- * consistently across browsers and operating systems, so this custom listbox
- * keeps the exact same semantic indicator tokens in both closed and open states.
+ * company statuses. Keeps the exact same semantic colour tokens in both closed
+ * and open states across browsers and operating systems.
  */
 export default function StatusDropdown({
   id,
@@ -122,7 +121,6 @@ export default function StatusDropdown({
           onKeyDown={handleKeyDown}
         >
           <span className="status-trigger-value">
-            {value && <span className="status-control-sq" aria-hidden="true" />}
             <span className="status-trigger-text">{selectedLabel}</span>
           </span>
           <ChevronDown className="select-caret" aria-hidden="true" size={15} strokeWidth={1.75} />
@@ -153,10 +151,7 @@ export default function StatusDropdown({
                     commitOption(opt.value);
                   }}
                 >
-                  <span className="status-option-label">
-                    {opt.value && <span className="status-option-sq" aria-hidden="true" />}
-                    <span>{opt.label}</span>
-                  </span>
+                  <span className="status-option-label">{opt.label}</span>
                   {isSelected && <Check size={14} strokeWidth={2.25} aria-hidden="true" />}
                 </li>
               );

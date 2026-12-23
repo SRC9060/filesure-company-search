@@ -5,7 +5,9 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import App from './App';
 import { describeCinDiff } from './Results';
+import { sortResults } from './components/SortDropdown';
 import { alphabeticCompanies, companies } from './data/companies';
+import { MatchCategory } from './search/searchCompanies';
 
 describe('Slice 1 — data integrity and browsing', () => {
   it('T01 loads exactly 600 records', () => {
@@ -670,5 +672,289 @@ describe('Search interface', () => {
     // Exact CIN shows NO diff highlight
     enterQuery(candidate);
     expect(page.querySelector('mark.cin-diff')).toBeNull();
+  });
+
+  function selectSort(label: string) {
+    const sortBtn = page.querySelector<HTMLButtonElement>('#sort-results')!;
+    act(() => {
+      sortBtn.click();
+    });
+    const opt = [...page.querySelectorAll<HTMLLIElement>('.sort-listbox [role="option"]')].find(
+      el => el.textContent?.trim() === label,
+    )!;
+    act(() => {
+      opt.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+    });
+  }
+
+  it('sorts numerically by capital and chronologically by date before pagination with deterministic ties', () => {
+    const byCapDesc = [...companies].sort(
+      (a, b) =>
+        b.paid_up_capital_inr - a.paid_up_capital_inr ||
+        alphabeticCompanies.indexOf(a) - alphabeticCompanies.indexOf(b),
+    );
+    const byCapAsc = [...companies].sort(
+      (a, b) =>
+        a.paid_up_capital_inr - b.paid_up_capital_inr ||
+        alphabeticCompanies.indexOf(a) - alphabeticCompanies.indexOf(b),
+    );
+    const byDateDesc = [...companies].sort(
+      (a, b) =>
+        b.incorporated.localeCompare(a.incorporated) ||
+        alphabeticCompanies.indexOf(a) - alphabeticCompanies.indexOf(b),
+    );
+    const byDateAsc = [...companies].sort(
+      (a, b) =>
+        a.incorporated.localeCompare(b.incorporated) ||
+        alphabeticCompanies.indexOf(a) - alphabeticCompanies.indexOf(b),
+    );
+
+    // Move to page 3, then change sort — must reset to page 1 and sort full 600 before pagination.
+    act(() => button('Next').click());
+    act(() => button('Next').click());
+    expect(page.textContent).toContain('Page 3 of 30');
+
+    selectSort('Capital: high to low');
+    expect(page.textContent).toContain('Page 1 of 30');
+    expect(visibleCins()).toEqual(byCapDesc.slice(0, 20).map(c => c.company_number));
+
+    selectSort('Capital: low to high');
+    expect(visibleCins()).toEqual(byCapAsc.slice(0, 20).map(c => c.company_number));
+    // Verify numeric ordering (e.g. a 6-digit rupee value precedes a 7-digit value, never lexicographic).
+    const firstAscCap = byCapAsc[0].paid_up_capital_inr;
+    const lastAscCap = byCapAsc[19].paid_up_capital_inr;
+    expect(firstAscCap).toBeLessThanOrEqual(lastAscCap);
+
+    selectSort('Newest incorporated');
+    expect(visibleCins()).toEqual(byDateDesc.slice(0, 20).map(c => c.company_number));
+
+    selectSort('Oldest incorporated');
+    expect(visibleCins()).toEqual(byDateAsc.slice(0, 20).map(c => c.company_number));
+
+    // Resetting to Default order restores exact alphabetical browse order.
+    selectSort('Default order');
+    expect(visibleCins()).toEqual(alphabeticCompanies.slice(0, 20).map(c => c.company_number));
+
+    // Direct tie-breaking check: equal capital preserves exact original input order.
+    const tiedA = { ...companies[0], paid_up_capital_inr: 5000000, company_number: 'U11111AA2020PTC000001' };
+    const tiedB = { ...companies[1], paid_up_capital_inr: 5000000, company_number: 'U22222BB2020PTC000002' };
+    const lower = { ...companies[2], paid_up_capital_inr: 900000, company_number: 'U33333CC2020PTC000003' };
+    const higher = { ...companies[3], paid_up_capital_inr: 12000000, company_number: 'U44444DD2020PTC000004' };
+    const input = [
+      { company: tiedB, match: { category: MatchCategory.ExactCurrent, source: 'current' as const, matchedName: tiedB.name, edits: 0, completeWords: 1, unmatchedWords: 0 } },
+      { company: lower, match: { category: MatchCategory.ExactCurrent, source: 'current' as const, matchedName: lower.name, edits: 0, completeWords: 1, unmatchedWords: 0 } },
+      { company: tiedA, match: { category: MatchCategory.ExactCurrent, source: 'current' as const, matchedName: tiedA.name, edits: 0, completeWords: 1, unmatchedWords: 0 } },
+      { company: higher, match: { category: MatchCategory.ExactCurrent, source: 'current' as const, matchedName: higher.name, edits: 0, completeWords: 1, unmatchedWords: 0 } },
+    ];
+    expect(sortResults(input, 'capital-desc').map(r => r.company.company_number)).toEqual([
+      higher.company_number, tiedB.company_number, tiedA.company_number, lower.company_number,
+    ]);
+    expect(sortResults(input, 'capital-asc').map(r => r.company.company_number)).toEqual([
+      lower.company_number, tiedB.company_number, tiedA.company_number, higher.company_number,
+    ]);
+  });
+
+  it('preserves sorting across query, filters, Clear filters, and hidden single/CIN-suggestion states', () => {
+    selectSort('Capital: low to high');
+    enterQuery('Manthan Logistics Private Limited');
+    selectFilter('Telangana');
+    selectFilter('Active');
+    // Telangana Active Manthan: ₹3,28,00,000 (U98736...) < ₹4,29,00,000 (U16488...)
+    expect(visibleCins()).toEqual(['U98736TG2000PTC157129', 'U16488TG1997PTC100685']);
+    expect(page.textContent).toContain('2 companies share this registered name.');
+    expect(page.querySelectorAll('tr.shared')).toHaveLength(2);
+
+    // Clear filters preserves sort preference and query.
+    act(() => button('Clear filters').click());
+    expect(page.querySelector('#sort-results')?.textContent).toContain('Capital: low to high');
+
+    // Exact CIN (1 record) hides Sort, then returning keeps preference active.
+    enterQuery('U63241UP2023PTC100000');
+    expect(page.querySelector('#sort-results')).toBeNull();
+    expect(page.textContent).toContain('Exact CIN match');
+
+    // Suggested CIN hides Sort and preserves amber uncertainty warning.
+    enterQuery('U63241UP2023PTC100001');
+    expect(page.querySelector('#sort-results')).toBeNull();
+    expect(page.textContent).toContain('No exact CIN found');
+    expect(page.querySelector('mark.cin-diff')?.textContent).toBe('0');
+
+    // Incomplete CIN hides Sort.
+    enterQuery('U63241UP2023PTC10000');
+    expect(page.querySelector('#sort-results')).toBeNull();
+    expect(page.textContent).toContain('CIN may be incomplete');
+
+    // Return to Aarohan Foods Pvt Ltd — sort preference still applied and former/shared cues intact.
+    enterQuery('Aarohan Foods Pvt Ltd');
+    expect(page.querySelector('#sort-results')?.textContent).toContain('Capital: low to high');
+    expect(page.textContent).toContain('2 of 4 results share this registered name.');
+    expect(page.querySelectorAll('tr.shared')).toHaveLength(2);
+    expect(page.querySelectorAll('.former')).toHaveLength(2);
+
+    // Default order restores exact relevance ranking.
+    selectSort('Default order');
+    expect(visibleCins()).toEqual([
+      'U26090DL2003PTC124112', 'U30439MH2002PTC168500',
+      'U96869UP1985PTC178638', 'U86370TN2015PTC152471',
+    ]);
+  });
+
+  it('SortDropdown supports keyboard navigation, Escape dismissal, and slash suppression', () => {
+    const sortBtn = page.querySelector<HTMLButtonElement>('#sort-results')!;
+    const slash = new KeyboardEvent('keydown', { key: '/', bubbles: true, cancelable: true });
+    sortBtn.dispatchEvent(slash);
+    expect(slash.defaultPrevented).toBe(false);
+
+    act(() => {
+      sortBtn.focus();
+      sortBtn.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
+    });
+    expect(sortBtn.getAttribute('aria-expanded')).toBe('true');
+
+    act(() => {
+      sortBtn.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true, cancelable: true }));
+    });
+    act(() => {
+      sortBtn.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    });
+    expect(sortBtn.textContent).toContain('Oldest incorporated');
+
+    act(() => {
+      sortBtn.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
+    });
+    act(() => {
+      sortBtn.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    });
+    expect(sortBtn.getAttribute('aria-expanded')).toBe('false');
+    expect(sortBtn.textContent).toContain('Oldest incorporated');
+    expect(document.activeElement).toBe(sortBtn);
+  });
+
+  it('removes status square markers while keeping accessible status text across table and dropdown', () => {
+    expect(page.querySelector('.status-sq, .status-control-sq, .status-option-sq')).toBeNull();
+    const statusLabels = [...page.querySelectorAll('.status-indicator')].map(el => el.textContent?.trim());
+    expect(statusLabels.length).toBe(20);
+    expect(statusLabels.every(label => ['Active', 'Amalgamated', 'Strike Off', 'Under Liquidation'].includes(label ?? ''))).toBe(true);
+
+    const statusBtn = page.querySelector<HTMLButtonElement>('#status-filter')!;
+    act(() => statusBtn.click());
+    expect(page.querySelector('.status-option-sq')).toBeNull();
+    expect([...page.querySelectorAll('.status-listbox [role="option"]')].map(el => el.textContent?.trim())).toEqual([
+      'All statuses', 'Active', 'Amalgamated', 'Strike Off', 'Under Liquidation',
+    ]);
+  });
+
+  it('removes header dataset badge and renders footer and subtle results disclosure in all states', () => {
+    expect(page.querySelector('header .dataset')).toBeNull();
+    expect(page.querySelector('.summary-dataset')?.textContent).toContain('Fictional dataset');
+    const footer = page.querySelector('footer.site-footer')!;
+    expect(footer.textContent).toContain('FileSure');
+    expect(footer.textContent).toContain('Company Search');
+    expect(footer.textContent).toContain('600 fictional company records');
+    expect(footer.textContent).toContain('Not connected to any official company registry');
+
+    // Short result (1 exact CIN)
+    enterQuery('U63241UP2023PTC100000');
+    expect(page.querySelector('footer.site-footer')).not.toBeNull();
+
+    // No results
+    enterQuery('xyzabc123');
+    expect(page.querySelector('footer.site-footer')).not.toBeNull();
+    expect(page.textContent).toContain('No companies found');
+  });
+
+  it('CinInfoPopover supports fine-pointer hover delay, pointer transfer, Escape suppression, click pin, and tap', () => {
+    vi.useFakeTimers();
+    const origMatchMedia = window.matchMedia;
+    let fineHover = true;
+    Object.defineProperty(window, 'matchMedia', {
+      configurable: true,
+      value: (q: string) => ({
+        matches: q.includes('hover: hover') ? fineHover : false,
+        media: q,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      }),
+    });
+
+    const firePointer = (el: Element, type: string, pointerType: string, relatedTarget: EventTarget | null = null) => {
+      // React maps onPointerEnter/onPointerLeave onto bubbling pointerover/pointerout listeners.
+      const nativeType = type === 'pointerenter' ? 'pointerover' : type === 'pointerleave' ? 'pointerout' : type;
+      const evt = new MouseEvent(nativeType, { bubbles: true, cancelable: true, relatedTarget });
+      Object.defineProperty(evt, 'pointerType', { value: pointerType });
+      act(() => {
+        el.dispatchEvent(evt);
+      });
+    };
+
+    try {
+      const trigger = page.querySelector<HTMLButtonElement>('.cin-info-trigger')!;
+
+      // Hover opens only after ~170ms delay.
+      firePointer(trigger, 'pointerenter', 'mouse');
+      expect(trigger.getAttribute('aria-expanded')).toBe('false');
+      act(() => vi.advanceTimersByTime(180));
+      expect(trigger.getAttribute('aria-expanded')).toBe('true');
+
+      // Moving pointer from trigger into popover keeps it open.
+      const pop = page.querySelector<HTMLElement>('.cin-popover')!;
+      firePointer(trigger, 'pointerleave', 'mouse', pop);
+      firePointer(pop, 'pointerenter', 'mouse', trigger);
+      act(() => vi.advanceTimersByTime(300));
+      expect(trigger.getAttribute('aria-expanded')).toBe('true');
+
+      // Escape while pointer is inside popover dismisses and re-hovering trigger opens cleanly.
+      act(() => {
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+      });
+      expect(trigger.getAttribute('aria-expanded')).toBe('false');
+      firePointer(trigger, 'pointerenter', 'mouse');
+      act(() => vi.advanceTimersByTime(180));
+      expect(trigger.getAttribute('aria-expanded')).toBe('true');
+
+      // Escape while pointer is stationary on trigger suppresses reopen until leave + re-enter.
+      act(() => {
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+      });
+      expect(trigger.getAttribute('aria-expanded')).toBe('false');
+      firePointer(trigger, 'pointerenter', 'mouse');
+      act(() => vi.advanceTimersByTime(300));
+      expect(trigger.getAttribute('aria-expanded')).toBe('false');
+
+      // After genuinely leaving and re-entering, hover opens again.
+      firePointer(trigger, 'pointerleave', 'mouse');
+      firePointer(trigger, 'pointerenter', 'mouse');
+      act(() => vi.advanceTimersByTime(180));
+      expect(trigger.getAttribute('aria-expanded')).toBe('true');
+
+      // Clicking a hover-opened popover promotes it to pinned instead of closing it.
+      act(() => trigger.click());
+      firePointer(trigger, 'pointerleave', 'mouse');
+      act(() => vi.advanceTimersByTime(300));
+      expect(trigger.getAttribute('aria-expanded')).toBe('true');
+
+      // Leaving pinned popover or clicking again closes it.
+      act(() => trigger.click());
+      expect(trigger.getAttribute('aria-expanded')).toBe('false');
+
+      // Hover exit closes after short delay.
+      firePointer(trigger, 'pointerenter', 'mouse');
+      act(() => vi.advanceTimersByTime(180));
+      expect(trigger.getAttribute('aria-expanded')).toBe('true');
+      firePointer(trigger, 'pointerleave', 'mouse');
+      act(() => vi.advanceTimersByTime(200));
+      expect(trigger.getAttribute('aria-expanded')).toBe('false');
+
+      // Coarse pointer / mobile ignores hover and uses tap/click.
+      fineHover = false;
+      firePointer(trigger, 'pointerenter', 'touch');
+      act(() => vi.advanceTimersByTime(300));
+      expect(trigger.getAttribute('aria-expanded')).toBe('false');
+      act(() => trigger.click());
+      expect(trigger.getAttribute('aria-expanded')).toBe('true');
+    } finally {
+      Object.defineProperty(window, 'matchMedia', { configurable: true, value: origMatchMedia });
+      vi.useRealTimers();
+    }
   });
 });

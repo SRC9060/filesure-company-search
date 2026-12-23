@@ -211,8 +211,7 @@ export default function Results({
                     Status
                   </span>
                   <span className="status-indicator" data-status={company.status}>
-                    <span className="status-sq" aria-hidden="true" />
-                    <span>{company.status}</span>
+                    {company.status}
                   </span>
                 </td>
                 <td className="cell-capital">
