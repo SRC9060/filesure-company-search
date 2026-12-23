@@ -101,4 +101,24 @@ describe('CIN lookup', () => {
   it('T51 treats blank input as browsing', () => {
     expect(searchCompanies('  \t ')).toEqual(searchCompanies(''));
   });
+
+  it('handles unicode punctuation, non-ASCII text, digits in names, and the 150-char boundary safely', () => {
+    expect(searchCompanies('“Aarohan”').length).toBeGreaterThan(0);
+    expect(searchCompanies('Aarohan—Foods').map(r => r.company.company_number)).toEqual(
+      searchCompanies('Aarohan Foods').map(r => r.company.company_number),
+    );
+    expect(searchCompanies('Aarohan\u00A0Foods').map(r => r.company.company_number)).toEqual(
+      searchCompanies('Aarohan Foods').map(r => r.company.company_number),
+    );
+    expect(searchCompanies('🚀')).toEqual([]);
+    expect(searchCompanies('नमस्ते')).toEqual([]);
+    expect(searchCompanies('‘’’')).toEqual([]);
+    expect(searchCompanies('1234567890')).toEqual([]);
+    expect(searchCompanies('A1 Foods')).toEqual([]);
+    expect(searchCompanies('M4nthan')[0]?.match?.category).toBe(MatchCategory.ApproximateCurrent);
+    expect(searchCompanies('a'.repeat(150))).toEqual([]);
+    expect(searchCompanies('a'.repeat(151))).toEqual([]);
+    expect(searchCompanies('Aarohan' + ' '.repeat(143)).length).toBeGreaterThan(0);
+    expect(searchCompanies('Aarohan' + ' '.repeat(144))).toEqual([]);
+  });
 });

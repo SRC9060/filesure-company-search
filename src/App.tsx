@@ -320,7 +320,7 @@ export default function App() {
             ) : null}
 
             {results.length > 0 && !suggestions && guidance && (
-              <p className="guidance">
+              <p className="guidance" role="status" aria-live="polite">
                 <Info size={15} strokeWidth={1.85} aria-hidden="true" />
                 <span>{guidance} Check the CIN and incorporation date.</span>
               </p>

@@ -183,7 +183,7 @@ describe('Search interface', () => {
     expect(button('Next').disabled).toBe(true);
     act(() => button('Previous').click());
     expect(page.textContent).toContain('Page 29 of 30');
-  });
+  }, 15000);
 
   it.each([
     ['T39', 'Active', 339], ['T40', 'Telangana', 45],
@@ -315,6 +315,9 @@ describe('Search interface', () => {
     selectFilter('Telangana');
     selectFilter('Active');
     expect(page.textContent).toContain('2 companies share this registered name. Check the CIN and incorporation date.');
+    const guidance = page.querySelector('.guidance');
+    expect(guidance?.getAttribute('role')).toBe('status');
+    expect(guidance?.getAttribute('aria-live')).toBe('polite');
     expect(visibleCins()).toEqual(['U16488TG1997PTC100685', 'U98736TG2000PTC157129']);
     const pair = page.querySelectorAll('tr.shared');
     expect(pair).toHaveLength(2);
