@@ -135,6 +135,25 @@ The lower SEO score is intentional: the fictional demonstration is publicly acce
 
 The local release audit reported 98 passing tests, a successful production build, zero production dependency vulnerabilities at the time of the audit and zero axe-core violations across ten interface states. Automated accessibility audits are not a WCAG conformance certification.
 
+### Live production audit — 23 December 2026
+
+Google PageSpeed Insights (Lighthouse 13.9.0) measured the deployed public URL on desktop and emulated mobile (Slow 4G). Single-run synthetic laboratory results:
+
+| Category / metric | Desktop | Mobile |
+| --- | --- | --- |
+| Performance | 100 | 100 |
+| Accessibility | 100 | 100 |
+| Best practices | 100 | 100 |
+| SEO | 63 | 63 |
+| First Contentful Paint | 0.2 s | 0.9 s |
+| Largest Contentful Paint | 0.2 s | 0.9 s |
+| Total Blocking Time | 0 ms | 0 ms |
+| Cumulative Layout Shift | 0 | 0.001 |
+
+SEO indexing is deliberately disabled because this is a fictional dataset demonstration. PageSpeed Insights reported no real-user field data; results may vary. [Run the production audit again](https://pagespeed.web.dev/).
+
+Live Chromium smoke tests confirmed the 600-company browse, combined State/Status filtering, duplicate-name guidance, former-name explanations, suggested versus exact CIN matching, no-results recovery and clearing the State selection with keyboard deletion. The public site loaded without sign-in, and the branded unknown-path response returned HTTP 404.
+
 ## Known limitations & deployment
 
 - No backend, authentication, sorting, export, or live MCA integration (intentional per `Spec.md` §21).
