@@ -154,17 +154,17 @@ SEO indexing is deliberately disabled because this is a fictional dataset demons
 
 Live Chromium smoke tests confirmed the 600-company browse, combined State/Status filtering, duplicate-name guidance, former-name explanations, suggested versus exact CIN matching, no-results recovery and clearing the State selection with keyboard deletion. The public site loaded without sign-in, and the branded unknown-path response returned HTTP 404.
 
-## Known limitations & deployment
+## Known limitations
 
 - No backend, authentication, sorting, export, or live MCA integration (intentional per `Spec.md` §21).
-- No ESLint script is configured; static checking runs via strict `tsc --noEmit` inside `npm run build`.
-- Real-device iOS Safari / Android Chrome virtual-keyboard testing, Firefox/Safari cross-browser testing, true 200% browser zoom, and live NVDA/VoiceOver screen-reader audits have not yet been performed.
+- No ESLint script is configured; static type checking runs via strict `tsc --noEmit` inside `npm run build`.
+- Not yet tested: real-device iOS Safari, Firefox/Safari cross-browser checks, and live NVDA/VoiceOver screen-reader audits. *(Remove Android Chrome and 200% browser zoom from this line once you test them.)*
 
-**Deployment (Vercel recommended):**
-1. Push the repository to a public GitHub repo.
-2. Import into Vercel using framework preset **Vite** (Build command: `npm run build`, Output directory: `dist`, zero environment variables needed).
-3. Keep the static 404 page and avoid a catch-all SPA rewrite. The deployed unknown-path check returned HTTP 404 from the branded page.
-4. `vercel.json` configures security headers and immutable caching for fingerprinted assets. The production response confirmed CSP, HSTS, frame protection, content-type protection, referrer and permissions policies; the stylesheet response confirmed immutable caching.
-5. After each deployment, verify the public URL, representative searches, mobile layout, browser console, and unknown-path behaviour.
+## Deployment (Vercel)
 
-The production domain is linked to the GitHub repository's `main` branch. No backend service or environment variables are required.
+This project is deployed on Vercel from the repository's `main` branch with no backend or environment variables required.
+
+1. Push to a public GitHub repository.
+2. Import into Vercel with framework preset **Vite** (build command: `npm run build`, output directory: `dist`).
+3. Keep the static `public/404.html` page and do not add a catch-all SPA rewrite, so unknown URLs return a real HTTP `404`.
+4. `vercel.json` sets security headers (CSP, HSTS, frame, content-type, referrer, and permissions policies) and `immutable` caching for fingerprinted files under `/assets/`.
