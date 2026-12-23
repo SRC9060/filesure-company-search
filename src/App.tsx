@@ -1,108 +1,357 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { companies } from './data/companies';
-import { MatchCategory, searchCompanies, searchLimit } from './search/searchCompanies';
-
-const capitalFormat = new Intl.NumberFormat('en-IN', {
-  style: 'currency', currency: 'INR', maximumFractionDigits: 0,
-});
+import { MatchCategory, type SearchResult, searchCompanies, searchLimit } from './search/searchCompanies';
+import Results from './Results';
+import StateCombobox from './components/StateCombobox';
+import StatusDropdown from './components/StatusDropdown';
+import CinInfoPopover from './components/CinInfoPopover';
+import {
+  ChevronLeft,
+  ChevronRight,
+  Database,
+  FileCheck2,
+  Info,
+  ListFilter,
+  Search,
+  SearchX,
+  TriangleAlert,
+  X,
+} from 'lucide-react';
 
 const states = [...new Set(companies.map(company => company.state))].sort();
 const statuses = [...new Set(companies.map(company => company.status))].sort();
 const pageSize = 20;
+const placeholder = 'Search by company name, former name or CIN';
+
+function sharedIdentities(results: SearchResult[]) {
+  const groups = new Map<string, Set<string>>();
+  for (const { company, match } of results) {
+    if (match?.category !== MatchCategory.ExactCurrent && match?.category !== MatchCategory.NormalisedCurrent) continue;
+    const group = groups.get(company.name) ?? new Set<string>();
+    group.add(company.company_number);
+    groups.set(company.name, group);
+  }
+  const shared = [...groups.values()].filter(group => group.size > 1);
+  const cins = new Set(shared.flatMap(group => [...group]));
+  let guidance = '';
+  if (shared.length > 1) guidance = 'Some companies share a registered name.';
+  else if (shared.length === 1) {
+    const count = cins.size === results.length ? `${cins.size} companies` : `${cins.size} of ${results.length} results`;
+    guidance = `${count} share this registered name.`;
+  }
+  return { cins, guidance };
+}
+
+function useMediaQuery(query: string): boolean {
+  const [matches, setMatches] = useState(() =>
+    typeof window !== 'undefined' && window.matchMedia ? window.matchMedia(query).matches : false,
+  );
+  useEffect(() => {
+    const mq = window.matchMedia?.(query);
+    if (!mq) return;
+    const update = () => setMatches(mq.matches);
+    update();
+    mq.addEventListener('change', update);
+    return () => mq.removeEventListener('change', update);
+  }, [query]);
+  return matches;
+}
 
 export default function App() {
   const [query, setQuery] = useState('');
   const [state, setState] = useState('');
   const [status, setStatus] = useState('');
   const [page, setPage] = useState(1);
+
   const matches = useMemo(() => searchCompanies(query), [query]);
-  const results = matches.filter(({ company }) =>
-    (!state || company.state === state) && (!status || company.status === status)
+  const results = useMemo(
+    () =>
+      matches.filter(
+        ({ company }) => (!state || company.state === state) && (!status || company.status === status),
+      ),
+    [matches, state, status],
   );
+  const { cins, guidance } = sharedIdentities(results);
   const category = results[0]?.match?.category;
   const suggestions = category === MatchCategory.SuggestedCin || category === MatchCategory.IncompleteCin;
   const pageCount = Math.ceil(results.length / pageSize);
   const visibleCompanies = results.slice((page - 1) * pageSize, page * pageSize);
+
   function changeQuery(value: string) {
     setQuery(value);
     setPage(1);
   }
-  let message = '';
-  if (query.length > searchLimit) message = `Shorten your search to ${searchLimit} characters or fewer.`;
-  else if (!matches.length && !/[\p{L}\p{N}]/u.test(query)) message = 'Enter a company name or CIN.';
-  else if (!results.length && matches.length) message = 'No companies match your filters. Try clearing the selected state or status.';
-  else if (!results.length) message = 'No companies found. Check the spelling, try fewer words or verify the CIN.';
-  else if (suggestions) message = 'No exact CIN found. Verify the suggested company number before proceeding.';
-  else if (category === MatchCategory.PartialCin) message = 'Partial CIN matches';
-  else if (category === MatchCategory.ExactCin) message = 'Exact CIN match';
-  else if (category === MatchCategory.ApproximateCurrent || category === MatchCategory.ApproximateFormer) {
-    message = 'Approximate name matches';
+
+  const incomplete = results.some(result => result.match?.category === MatchCategory.IncompleteCin);
+  const conflict = !results.length && matches.length > 0;
+
+  let title = '';
+  let detail = '';
+  if (query.length > searchLimit) {
+    title = `Shorten your search to ${searchLimit} characters or fewer.`;
+  } else if (!matches.length && !/[\p{L}\p{N}]/u.test(query)) {
+    title = 'Enter a company name or CIN.';
+  } else if (conflict) {
+    title = 'No companies match your filters';
+    detail =
+      matches[0].match?.category === MatchCategory.ExactCin
+        ? 'This CIN matches a company outside the selected filters.'
+        : 'Try removing the selected state or status.';
+  } else if (!results.length) {
+    title = 'No companies found';
+    detail = 'Check the spelling, try fewer words or search by former name or CIN.';
+  } else if (suggestions) {
+    title = incomplete ? 'This CIN may be incomplete' : 'No exact CIN found';
+    detail =
+      results.length === 1
+        ? '1 suggested CIN. Verify the number before using it.'
+        : `${results.length} suggested CINs. Verify the numbers before using them.`;
+  } else if (category === MatchCategory.PartialCin) {
+    title = 'Partial CIN matches';
+  } else if (category === MatchCategory.ExactCin) {
+    title = 'Exact CIN match';
+  } else if (category === MatchCategory.ApproximateCurrent || category === MatchCategory.ApproximateFormer) {
+    title = 'Approximate name matches';
+  }
+
+  const small = useMediaQuery('(max-width: 639px)');
+  const compact = useMediaQuery('(max-width: 959px)');
+
+  const search = useRef<HTMLInputElement>(null);
+  const summary = useRef<HTMLDivElement>(null);
+  const first = (page - 1) * pageSize + 1;
+  const last = first + visibleCompanies.length - 1;
+
+  useEffect(() => {
+    function shortcut(event: KeyboardEvent) {
+      if (event.key !== '/' || event.ctrlKey || event.altKey || event.metaKey || event.isComposing) return;
+      if (
+        event.target instanceof HTMLElement &&
+        (event.target.isContentEditable ||
+          event.target.closest('input, textarea, select, [role="textbox"], [role="combobox"]'))
+      ) {
+        return;
+      }
+      event.preventDefault();
+      search.current?.focus();
+    }
+    document.addEventListener('keydown', shortcut);
+    return () => document.removeEventListener('keydown', shortcut);
+  }, []);
+
+  function clearSearch() {
+    changeQuery('');
+    search.current?.focus();
+  }
+
+  function clearFilters() {
+    setState('');
+    setStatus('');
+    setPage(1);
+    search.current?.focus();
+  }
+
+  function goTo(next: number) {
+    setPage(next);
+    summary.current?.focus({ preventScroll: true });
+    summary.current?.scrollIntoView?.({ block: 'start' });
+  }
+
+  const hasFilters = Boolean(state || status);
+
+  function renderResultCount() {
+    if (results.length === 1) {
+      return (
+        <>
+          <strong>1</strong> company
+        </>
+      );
+    }
+    if (pageCount <= 1) {
+      return (
+        <>
+          <strong>{results.length}</strong> companies
+        </>
+      );
+    }
+    const rangeText = `${first}–${last} of ${results.length}`;
+    if (small) {
+      return (
+        <>
+          <strong>{rangeText}</strong> companies
+        </>
+      );
+    }
+    return (
+      <>
+        Showing <strong>{rangeText}</strong> companies
+      </>
+    );
   }
 
   return (
     <>
-      <header className="border-b border-slate-200 bg-white">
-        <div className="mx-auto max-w-6xl px-4 py-5 text-xl font-semibold text-blue-800 sm:px-6">FileSure</div>
-      </header>
-      <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
-        <h1 className="text-3xl font-semibold tracking-tight">Company directory</h1>
-        <p className="mt-2 text-sm text-slate-600">Fictional company dataset</p>
-        <label htmlFor="company-search" className="mt-6 block text-sm font-medium">Search companies</label>
-        <input
-          id="company-search"
-          type="search"
-          value={query}
-          onChange={event => changeQuery(event.target.value)}
-          placeholder="Search by company name, former name or CIN"
-          className="mt-2 w-full rounded-lg border border-slate-300 bg-white px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-600"
-        />
-        <div className="mt-3 flex flex-wrap items-center gap-4">
-          {query && <button type="button" onClick={() => changeQuery('')}>Clear search</button>}
-          <label>State <select value={state} onChange={event => { setState(event.target.value); setPage(1); }}>
-            <option value="">All states</option>
-            {states.map(value => <option key={value}>{value}</option>)}
-          </select></label>
-          <label>Status <select value={status} onChange={event => { setStatus(event.target.value); setPage(1); }}>
-            <option value="">All statuses</option>
-            {statuses.map(value => <option key={value}>{value}</option>)}
-          </select></label>
-          {(state || status) && <button type="button" onClick={() => { setState(''); setStatus(''); setPage(1); }}>
-            Clear filters
-          </button>}
+      <header>
+        <div className="wrap header-inner">
+          <div className="brand">
+            <span className="brand-mark">
+              <FileCheck2 size={18} strokeWidth={1.8} aria-hidden="true" />
+            </span>
+            <span className="brand-word">FileSure</span>
+          </div>
+          <span className="dataset">
+            <Database size={15} strokeWidth={1.75} aria-hidden="true" />
+            <span>Fictional dataset</span>
+          </span>
         </div>
-        <p role="status" className="mb-4 mt-6 text-sm font-medium text-slate-700">
-          {message && <span className="block">{message}</span>}
-          {results.length > 0 && <>Showing {visibleCompanies.length} of {results.length} {results.length === 1 ? 'company' : 'companies'}</>}
-        </p>
-        <ul hidden={!results.length} aria-label="Companies" className="divide-y divide-slate-200 overflow-hidden rounded-lg border border-slate-200 bg-white">
-          {visibleCompanies.map(({ company, match }) => (
-            <li key={company.company_number} className="grid gap-3 p-4 sm:grid-cols-[2fr_1fr_1fr] sm:gap-6 sm:p-5">
-              <div className="min-w-0">
-                <h2 className="font-semibold">{company.name}</h2>
-                {suggestions && <p className="text-sm font-medium text-amber-900">
-                  {match?.category === MatchCategory.IncompleteCin ? 'CIN may be incomplete. Did you mean' : 'Did you mean'}
-                </p>}
-                <p data-testid="company-cin" className="mt-1 break-all font-mono text-sm text-slate-600">{company.company_number}</p>
-                {match?.source === 'former' ? (
-                  <p className="mt-1 text-sm font-medium text-blue-800">Matched former name — {match.matchedName}</p>
-                ) : company.old_name && <p className="mt-1 text-sm text-slate-600">Formerly {company.old_name}</p>}
+      </header>
+
+      <main>
+        <div className="band">
+          <div className="wrap">
+            <h1>Company search</h1>
+            <div role="search" className="toolbar">
+              <div className="search-box">
+                <Search className="search-icon" size={18} strokeWidth={1.85} aria-hidden="true" />
+                <input
+                  id="company-search"
+                  ref={search}
+                  type="search"
+                  aria-label="Search companies"
+                  aria-keyshortcuts="/"
+                  value={query}
+                  onChange={event => changeQuery(event.target.value)}
+                  aria-describedby="search-help"
+                  placeholder={small ? 'Name, former name or CIN' : placeholder}
+                />
+                <span id="search-help" className="sr-only">
+                  {placeholder}
+                </span>
+                {query ? (
+                  <button
+                    type="button"
+                    className="clear-input"
+                    onClick={clearSearch}
+                    title="Clear search"
+                  >
+                    <X size={16} strokeWidth={1.85} aria-hidden="true" />
+                    <span className="sr-only">Clear search</span>
+                  </button>
+                ) : (
+                  <kbd aria-hidden="true">/</kbd>
+                )}
               </div>
-              <dl className="space-y-2 text-sm">
-                <div><dt className="text-slate-500">State</dt><dd>{company.state}</dd></div>
-                <div><dt className="text-slate-500">Incorporated</dt><dd>{company.incorporated}</dd></div>
-              </dl>
-              <dl className="space-y-2 text-sm">
-                <div><dt className="text-slate-500">Status</dt><dd>{company.status}</dd></div>
-                <div><dt className="text-slate-500">Paid-up capital</dt><dd>{capitalFormat.format(company.paid_up_capital_inr)}</dd></div>
-              </dl>
-            </li>
-          ))}
-        </ul>
-        {pageCount > 1 && <nav aria-label="Pagination" className="mt-4 flex items-center gap-4">
-          <button disabled={page === 1} onClick={() => setPage(page - 1)}>Previous</button>
-          <span>Page {page} of {pageCount}</span>
-          <button disabled={page === pageCount} onClick={() => setPage(page + 1)}>Next</button>
-        </nav>}
+
+              <StateCombobox
+                id="state-filter"
+                label="State"
+                options={states}
+                value={state}
+                onChange={value => {
+                  setState(value);
+                  setPage(1);
+                }}
+              />
+
+              <StatusDropdown
+                id="status-filter"
+                label="Status"
+                options={statuses}
+                value={status}
+                onChange={value => {
+                  setStatus(value);
+                  setPage(1);
+                }}
+              />
+            </div>
+          </div>
+        </div>
+
+        <div className="wrap">
+          <div className="summary" tabIndex={-1} ref={summary}>
+            <div role="status" aria-atomic="true" className="summary-live">
+              {!results.length ? (
+                <div className="empty">
+                  <span className="empty-icon">
+                    {conflict ? (
+                      <ListFilter size={20} strokeWidth={1.75} aria-hidden="true" />
+                    ) : (
+                      <SearchX size={20} strokeWidth={1.75} aria-hidden="true" />
+                    )}
+                  </span>
+                  <div className="empty-body">
+                    <h2>{title}</h2>
+                    {detail && <p>{detail}</p>}
+                  </div>
+                </div>
+              ) : suggestions ? (
+                <div className="warning">
+                  <TriangleAlert size={18} strokeWidth={2} aria-hidden="true" />
+                  <div>
+                    <strong>{title}</strong>
+                    <span className="warning-sep" aria-hidden="true"> — </span>
+                    <span>{detail}</span>
+                  </div>
+                </div>
+              ) : (
+                <div className="summary-count-row">
+                  <p className="summary-count">
+                    {renderResultCount()}
+                    {title && <span className="hint">{title}</span>}
+                  </p>
+                </div>
+              )}
+            </div>
+
+            {(compact && results.length > 0) || !matches.length || hasFilters ? (
+              <div className="summary-actions">
+                {compact && results.length > 0 && <CinInfoPopover variant="inline" hasResults={results.length > 0} />}
+                {!matches.length && (
+                  <button type="button" className="recover" onClick={clearSearch}>
+                    Clear search
+                  </button>
+                )}
+                {hasFilters && (
+                  <button type="button" className={conflict ? 'recover' : 'clear-filters-btn'} onClick={clearFilters}>
+                    Clear filters
+                  </button>
+                )}
+              </div>
+            ) : null}
+
+            {results.length > 0 && !suggestions && guidance && (
+              <p className="guidance">
+                <Info size={15} strokeWidth={1.85} aria-hidden="true" />
+                <span>{guidance} Check the CIN and incorporation date.</span>
+              </p>
+            )}
+          </div>
+
+          {results.length > 0 && (
+            <Results
+              rows={visibleCompanies}
+              query={query}
+              shared={cins}
+              showHeaderCinInfo={!compact}
+            />
+          )}
+
+          {pageCount > 1 && (
+            <nav aria-label="Pagination">
+              <button type="button" disabled={page === 1} onClick={() => goTo(page - 1)}>
+                <ChevronLeft size={15} strokeWidth={1.85} aria-hidden="true" />
+                <span>Previous</span>
+              </button>
+              <span className="page-meta">
+                Page <strong>{page}</strong> of {pageCount}
+              </span>
+              <button type="button" disabled={page === pageCount} onClick={() => goTo(page + 1)}>
+                <span>Next</span>
+                <ChevronRight size={15} strokeWidth={1.85} aria-hidden="true" />
+              </button>
+            </nav>
+          )}
+        </div>
       </main>
     </>
   );
