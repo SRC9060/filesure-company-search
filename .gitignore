@@ -1,3 +1,5 @@
 node_modules/
 dist/
 src/data/companies.json
+design-preview/
+design-review/
