@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { Analytics } from '@vercel/analytics/react';
 import { companies } from './data/companies';
 import { MatchCategory, type SearchResult, searchCompanies, searchLimit } from './search/searchCompanies';
 import Results from './Results';
@@ -353,6 +354,7 @@ export default function App() {
           )}
         </div>
       </main>
+      <Analytics />
     </>
   );
 }
