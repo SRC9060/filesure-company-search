@@ -4,10 +4,21 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import App from './App';
-import { describeCinDiff } from './Results';
+import { describeCinDiff, getCompanyType } from './Results';
 import { sortResults } from './components/SortDropdown';
 import { alphabeticCompanies, companies } from './data/companies';
 import { MatchCategory } from './search/searchCompanies';
+
+describe('Company type from CIN', () => {
+  it('handles lowercase and surrounding whitespace', () => {
+    expect(getCompanyType(' l26441rj1988plc100137 ')).toBe('Public Limited');
+  });
+
+  it.each(['', 'U63241UP2023XYZ100000', 'U63241UP2023PTC', 'U63241UP2023PTC10000X'])(
+    'returns Unknown for an unsupported code or malformed CIN "%s"',
+    cin => expect(getCompanyType(cin)).toBe('Unknown'),
+  );
+});
 
 describe('Slice 1 — data integrity and browsing', () => {
   it('T01 loads exactly 600 records', () => {
@@ -112,6 +123,16 @@ describe('Search interface', () => {
     expect(page.querySelectorAll('tbody tr')).toHaveLength(0);
   });
 
+  it.each([
+    ['U63241UP2023PTC100000', 'Private Limited'],
+    ['U26441RJ1988PLC100137', 'Public Limited'],
+  ])('shows the company type immediately after status for %s', (cin, type) => {
+    enterQuery(cin);
+    expect(page.querySelector('thead th:nth-child(4)')?.textContent).toBe('Status');
+    expect(page.querySelector('thead th:nth-child(5)')?.textContent).toBe('Company Type');
+    expect(page.querySelector('.cell-status + .cell-type span:last-child')?.textContent).toBe(type);
+  });
+
   it('distinguishes exact, partial, incomplete and suggested identifiers', () => {
     enterQuery('U63241UP2023PTC100000');
     expect(page.textContent).toContain('Exact CIN match');
@@ -124,6 +145,7 @@ describe('Search interface', () => {
     expect(page.textContent).toContain('No exact CIN found');
     expect(page.textContent).toContain('1 suggested CIN. Verify the number before using it.');
     expect(page.querySelector('tbody')?.textContent).toContain('Suggested CIN');
+    expect(page.querySelector('.cell-type')?.textContent).toContain('Private Limited');
     expect(page.textContent).not.toContain('1 company');
     expect(page.textContent).not.toContain('Exact CIN match');
     expect(page.textContent).toContain('U63241UP2023PTC100000');
@@ -290,7 +312,7 @@ describe('Search interface', () => {
     expect(page.querySelector('table')).toBeNull();
     act(() => button('Clear search').click());
     expect(document.activeElement).toBe(search);
-    expect(page.querySelectorAll('th[scope=col]')).toHaveLength(5);
+    expect(page.querySelectorAll('th[scope=col]')).toHaveLength(6);
   });
 
   it('shows the complete identity, copies the original CIN and reports clipboard errors', async () => {

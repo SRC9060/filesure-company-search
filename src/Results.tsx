@@ -12,6 +12,16 @@ const capitalFormat = new Intl.NumberFormat('en-IN', {
   maximumFractionDigits: 0,
 });
 
+export function getCompanyType(cin: string) {
+  const number = cin.trim().toUpperCase();
+  if (!/^[LU]\d{5}[A-Z]{2}\d{4}[A-Z]{3}\d{6}$/.test(number)) return 'Unknown';
+
+  const code = number.slice(12, 15);
+  if (code === 'PTC') return 'Private Limited';
+  if (code === 'PLC') return 'Public Limited';
+  return 'Unknown';
+}
+
 function formatDate(isoDate: string): string {
   const date = new Date(isoDate);
   const day = date.getUTCDate();
@@ -155,11 +165,13 @@ export default function Results({
             <th scope="col">State</th>
             <th scope="col">Incorporated</th>
             <th scope="col">Status</th>
+            <th scope="col">Company Type</th>
             <th scope="col">Paid-up capital</th>
           </tr>
         </thead>
         <tbody>
           {rows.map(({ company, match }) => {
+            const companyType = getCompanyType(company.company_number);
             const direct =
               match &&
               [
@@ -213,6 +225,12 @@ export default function Results({
                   <span className="status-indicator" data-status={company.status}>
                     {company.status}
                   </span>
+                </td>
+                <td className="cell-type">
+                  <span className="mobile-label" aria-hidden="true">
+                    Company Type
+                  </span>
+                  <span className={companyType === 'Unknown' ? 'unknown-type' : undefined}>{companyType}</span>
                 </td>
                 <td className="cell-capital">
                   <span className="mobile-label" aria-hidden="true">
